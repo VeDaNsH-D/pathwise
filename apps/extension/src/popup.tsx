@@ -34,7 +34,14 @@ function Popup() {
         body: JSON.stringify({ email, password }),
       });
       if (!res.ok) {
-        setStatus("Invalid credentials");
+        let msg = `Sign in failed (${res.status})`;
+        try {
+          const errBody = (await res.json()) as { detail?: string };
+          if (errBody.detail) msg = errBody.detail;
+        } catch {
+          // ignore
+        }
+        setStatus(msg);
         return;
       }
       const data = (await res.json()) as { access_token: string };

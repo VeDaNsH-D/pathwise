@@ -46,8 +46,8 @@ async def test_voice_transcribe_and_security_headers(
 
 @pytest.mark.asyncio
 async def test_rate_limiter_enforces_429(client: AsyncClient) -> None:
-    for _ in range(15):
-        _check_bucket("ip:login:127.0.0.1", max_requests=15, window_seconds=60)
+    for _ in range(30):
+        _check_bucket("ip:login:127.0.0.1", max_requests=30, window_seconds=60)
 
     resp = await client.post(
         "/auth/login",

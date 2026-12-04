@@ -114,7 +114,7 @@ async def register(
 @router.post(
     "/login",
     response_model=TokenResponse,
-    dependencies=[Depends(rate_limit_ip("login", max_requests=15, window_seconds=60))],
+    dependencies=[Depends(rate_limit_ip("login", max_requests=30, window_seconds=60))],
 )
 async def login(
     payload: LoginRequest,
