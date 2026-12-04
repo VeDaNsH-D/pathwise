@@ -10,6 +10,7 @@ interface AppShellProps {
   user: User;
   children: ReactNode;
   headerActions?: ReactNode;
+  darkCanvas?: boolean;
 }
 
 const NAV_ITEMS = [
@@ -21,7 +22,12 @@ const NAV_ITEMS = [
   { href: "/onboarding", label: "Study Profile" },
 ];
 
-export function AppShell({ user, children, headerActions }: AppShellProps) {
+export function AppShell({
+  user,
+  children,
+  headerActions,
+  darkCanvas = false,
+}: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -143,8 +149,14 @@ export function AppShell({ user, children, headerActions }: AppShellProps) {
           </div>
         </aside>
 
-        {/* Rounded light main canvas */}
-        <main className="flex flex-1 flex-col overflow-y-auto rounded-t-2xl bg-[#f6f7fb] text-slate-900 md:rounded-tl-3xl md:rounded-tr-none">
+        {/* Main canvas */}
+        <main
+          className={`flex flex-1 flex-col overflow-y-auto rounded-t-2xl md:rounded-tl-3xl md:rounded-tr-none ${
+            darkCanvas
+              ? "border-t border-l border-white/10 bg-[#0b0f19] text-white"
+              : "bg-[#f6f7fb] text-slate-900"
+          }`}
+        >
           {/* Mobile nav strip */}
           <div className="flex items-center gap-2 border-b border-slate-200/80 bg-white px-4 py-2 md:hidden">
             {NAV_ITEMS.map((item) => {
