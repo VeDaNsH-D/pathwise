@@ -120,46 +120,29 @@ function PathwiseOverlay() {
   );
   const [busy, setBusy] = useState(false);
 
-  async function streamEndpoint(
-    url: string,
+  async function streamViaBackground(
+    apiUrl: string,
     body: Record<string, unknown>,
     token: string,
   ) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok || !res.body) {
-      setOutput(`Request failed (${res.status}). Re-authenticate in popup.`);
-      return;
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let text = "";
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split("\n\n");
-      buffer = blocks.pop() ?? "";
-      for (const block of blocks) {
-        if (block.includes("event: token")) {
-          const dataLine = block.split("\n").find((l) => l.startsWith("data:"));
-          if (dataLine) {
-            const parsed = JSON.parse(dataLine.slice(5).trim()) as {
-              text?: string;
-            };
-            text += parsed.text ?? "";
-            setOutput(text);
-          }
+    return new Promise<void>((resolve) => {
+      const port = chrome.runtime.connect({ name: "pw-stream" });
+      let text = "";
+      port.onMessage.addListener((msg) => {
+        if (msg.type === "token") {
+          text += String(msg.text ?? "");
+          setOutput(text);
+        } else if (msg.type === "error") {
+          setOutput(String(msg.error ?? "Stream error"));
+          port.disconnect();
+          resolve();
+        } else if (msg.type === "done") {
+          port.disconnect();
+          resolve();
         }
-      }
-    }
+      });
+      port.postMessage({ apiUrl, body, token });
+    });
   }
 
   async function askScreen(customQuestion: string, includeScreenshot = true) {
@@ -177,8 +160,8 @@ function PathwiseOverlay() {
         ? `Selected text:\n${selection}\n\nPage excerpt:\n${document.body.innerText.slice(0, 6000)}`
         : document.body.innerText.slice(0, 8000);
 
-      await streamEndpoint(
-        `${apiUrl}/chat/screen`,
+      await streamViaBackground(
+        apiUrl,
         {
           question: customQuestion,
           page_title: document.title,
@@ -206,27 +189,22 @@ function PathwiseOverlay() {
       document.body.innerText.slice(0, 8000);
     setBusy(true);
     setOutput("Saving to your Pathwise notes...");
-    try {
-      const form = new FormData();
-      const blob = new Blob([`${document.title}\n${location.href}\n\n${content}`], {
-        type: "text/plain",
-      });
-      form.append("file", blob, "web-clip.txt");
-      const res = await fetch(`${apiUrl}/documents`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      setOutput(
-        res.ok
-          ? "Saved to your Pathwise study material!"
-          : `Save failed (${res.status}).`,
-      );
-    } catch {
-      setOutput("Unable to save notes.");
-    } finally {
-      setBusy(false);
-    }
+    chrome.runtime.sendMessage(
+      {
+        type: "SAVE_NOTE",
+        apiUrl,
+        token,
+        content: `${document.title}\n${location.href}\n\n${content}`,
+      },
+      (res) => {
+        setBusy(false);
+        if (res?.ok) {
+          setOutput("Saved to your Pathwise study material!");
+        } else {
+          setOutput(`Save failed (${res?.status ?? "network error"}).`);
+        }
+      },
+    );
   }
 
   async function quickFlowchart() {
@@ -240,26 +218,17 @@ function PathwiseOverlay() {
       document.body.innerText.slice(0, 2000);
     setBusy(true);
     setOutput("Generating flowchart...");
-    try {
-      const res = await fetch(`${apiUrl}/diagrams/flowchart`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ topic }),
-      });
-      if (!res.ok) {
-        setOutput(`Flowchart failed (${res.status}).`);
-        return;
-      }
-      const data = (await res.json()) as { title: string; source_text: string };
-      setOutput(`${data.title}\n\n${data.source_text}`);
-    } catch {
-      setOutput("Unable to generate flowchart.");
-    } finally {
-      setBusy(false);
-    }
+    chrome.runtime.sendMessage(
+      { type: "QUICK_FLOWCHART", apiUrl, token, topic },
+      (res) => {
+        setBusy(false);
+        if (res?.ok && res.data) {
+          setOutput(`${res.data.title}\n\n${res.data.source_text}`);
+        } else {
+          setOutput(`Flowchart failed (${res?.status ?? "network error"}).`);
+        }
+      },
+    );
   }
 
   function handleCustomSubmit(e: FormEvent) {

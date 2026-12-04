@@ -69,6 +69,11 @@ async def test_agora_session_and_screen_chat(
     headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
     # Unconfigured Agora returns enabled=False cleanly
+    monkeypatch.setenv("AGORA_APP_ID", "")
+    monkeypatch.setenv("AGORA_APP_CERTIFICATE", "")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
     agora_off = await client.post("/voice/agora/session", headers=headers)
     assert agora_off.status_code == 200
     assert agora_off.json()["enabled"] is False
@@ -76,8 +81,6 @@ async def test_agora_session_and_screen_chat(
     # Configured Agora generates RTC token
     monkeypatch.setenv("AGORA_APP_ID", "0123456789abcdef0123456789abcdef")
     monkeypatch.setenv("AGORA_APP_CERTIFICATE", "fedcba9876543210fedcba9876543210")
-    from app.core.config import get_settings
-
     get_settings.cache_clear()
     agora_on = await client.post("/voice/agora/session", headers=headers)
     assert agora_on.status_code == 200
