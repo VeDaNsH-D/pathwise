@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/auth/google/callback"
 
     GEMINI_API_KEY: str = ""
-    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
-    GEMINI_LITE_MODEL: str = "gemini-2.5-flash-lite"
+    GEMINI_CHAT_MODEL: str = "gemini-3-flash-preview"
+    GEMINI_LITE_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_EMBED_MODEL: str = "gemini-embedding-001"
     GEMINI_EMBED_DIMENSIONS: int = 768
 
