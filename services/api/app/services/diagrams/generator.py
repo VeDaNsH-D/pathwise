@@ -13,10 +13,25 @@ class _DiagramPayload(BaseModel):
     source_text: str
 
 
+def _normalize_mermaid(code: str) -> str:
+    """Ensure Mermaid header and each edge statement are separated by newlines."""
+    text = code.strip()
+    text = re.sub(
+        r"^((?:flowchart|graph)\s+(?:TD|TB|BT|RL|LR))\s+",
+        r"\1\n",
+        text,
+    )
+    text = re.sub(r"(\]|\)|\})\s+([A-Za-z0-9_]+\s*(?:-->|---))", r"\1\n\2", text)
+    return text.strip()
+
+
 def validate_mermaid(code: str) -> bool:
     """Lightweight server-side syntax check for Mermaid flowcharts."""
     stripped = code.strip()
-    if not re.match(r"^(flowchart|graph)\s+(TD|TB|BT|RL|LR)\b", stripped):
+    lines = [line.strip() for line in stripped.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return False
+    if not re.match(r"^(flowchart|graph)\s+(TD|TB|BT|RL|LR)\b", lines[0]):
         return False
     if "-->" not in stripped and "---" not in stripped:
         return False
@@ -51,10 +66,10 @@ async def generate_diagram_source(
 
     if kind == "flowchart":
         format_instructions = (
-            "Generate a clear Mermaid flowchart starting with `flowchart TD`. "
-            "Use simple node IDs (A, B, C...) and quoted labels like "
-            '`A["Step 1"] --> B["Step 2"]`. '
-            "Do NOT include markdown code fences."
+            "Generate a clear Mermaid flowchart with `flowchart TD` on the first line, "
+            "and put EACH edge on its own newline (\\n). "
+            'Example:\nflowchart TD\nA["Step 1"] --> B["Step 2"]\nB["Step 2"] --> C["Step 3"]\n'
+            "Do NOT put multiple edges on one line. Do NOT include markdown code fences."
         )
         validator = validate_mermaid
     else:
@@ -90,6 +105,8 @@ async def generate_diagram_source(
         data = json.loads(raw)
         title = str(data.get("title") or "Study Diagram")[:255]
         source_text = _strip_code_fences(str(data.get("source_text") or ""))
+        if kind == "flowchart":
+            source_text = _normalize_mermaid(source_text)
 
         if validator(source_text):
             return title, source_text

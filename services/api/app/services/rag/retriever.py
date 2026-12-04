@@ -3,7 +3,9 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.rag import Chunk, Document
@@ -114,9 +116,9 @@ async def _retrieve_postgres(
     )
     if document_ids:
         vec_stmt = vec_stmt.where(Chunk.document_id.in_(document_ids))
-    vec_stmt = vec_stmt.order_by(Chunk.embedding.cosine_distance(query_embedding)).limit(
-        candidate_limit
-    )
+    vec_stmt = vec_stmt.order_by(
+        cast(Chunk.embedding, Vector(768)).cosine_distance(query_embedding)
+    ).limit(candidate_limit)
 
     vec_rows = (await db.execute(vec_stmt)).all()
     vec_ranked = [
@@ -132,6 +134,7 @@ async def _retrieve_postgres(
     ]
 
     ts_query = func.plainto_tsquery("english", query)
+    tsv_col = cast(Chunk.tsv, TSVECTOR)
     fts_stmt = (
         select(Chunk.id, Chunk.document_id, Document.filename, Chunk.page_no, Chunk.content)
         .join(Document, Document.id == Chunk.document_id)
@@ -139,12 +142,12 @@ async def _retrieve_postgres(
             Chunk.user_id == user_id,
             Document.user_id == user_id,
             Document.status == "ready",
-            Chunk.tsv.op("@@")(ts_query),
+            tsv_col.op("@@")(ts_query),
         )
     )
     if document_ids:
         fts_stmt = fts_stmt.where(Chunk.document_id.in_(document_ids))
-    fts_stmt = fts_stmt.order_by(func.ts_rank_cd(Chunk.tsv, ts_query).desc()).limit(
+    fts_stmt = fts_stmt.order_by(func.ts_rank_cd(tsv_col, ts_query).desc()).limit(
         candidate_limit
     )
 
