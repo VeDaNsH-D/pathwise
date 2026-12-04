@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Pathwise AI Study Companion",
+  "version": "0.1.0",
+  "description": "Ask about selected text, explain pages, save notes to your RAG library, and generate quick flowcharts.",
+  "permissions": ["activeTab", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Pathwise"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
