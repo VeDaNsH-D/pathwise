@@ -11,6 +11,7 @@ from app.routers.feedback import router as feedback_router
 from app.routers.health import router as health_router
 from app.routers.me import router as me_router
 from app.routers.planner import router as planner_router
+from app.routers.quiz import router as quiz_router
 from app.routers.recommendations import router as recommendations_router
 from app.routers.voice import router as voice_router
 
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
     application.include_router(recommendations_router)
     application.include_router(diagrams_router)
     application.include_router(planner_router)
+    application.include_router(quiz_router)
     application.include_router(voice_router)
     return application
 

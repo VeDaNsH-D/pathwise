@@ -507,6 +507,68 @@ export function startAgoraSession(): Promise<AgoraSession> {
   return apiFetch<AgoraSession>("/voice/agora/session", { method: "POST" });
 }
 
+// --- Quiz Generator ---
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_index: number;
+  hint: string;
+  explanation: string;
+  source_citation: string | null;
+}
+
+export interface QuizItem {
+  id: string;
+  title: string;
+  topic: string;
+  difficulty: string;
+  questions: QuizQuestion[];
+  score: number | null;
+  total_questions: number;
+  created_at: string;
+}
+
+export interface QuizSubmitResult {
+  quiz_id: string;
+  score: number;
+  total_questions: number;
+  percentage: number;
+  results: {
+    question_id: string;
+    selected_index: number | null;
+    correct_index: number;
+    is_correct: boolean;
+  }[];
+}
+
+export function generateQuiz(payload: {
+  topic: string;
+  document_id?: string | null;
+  difficulty: "easy" | "medium" | "hard";
+  num_questions: number;
+}): Promise<QuizItem> {
+  return apiFetch<QuizItem>("/quizzes/generate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listQuizzes(): Promise<QuizItem[]> {
+  return apiFetch<QuizItem[]>("/quizzes");
+}
+
+export function submitQuiz(
+  quizId: string,
+  answers: Record<string, number>,
+): Promise<QuizSubmitResult> {
+  return apiFetch<QuizSubmitResult>(`/quizzes/${quizId}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
+}
+
 export async function deleteAccount(): Promise<void> {
   await apiFetch<void>("/me", { method: "DELETE" });
   useAuthStore.getState().clear();

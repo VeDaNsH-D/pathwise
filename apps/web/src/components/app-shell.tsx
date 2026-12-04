@@ -17,6 +17,7 @@ interface AppShellProps {
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/tutor", label: "AI Tutor" },
+  { href: "/quiz", label: "Quiz" },
   { href: "/recommendations", label: "Recommendations" },
   { href: "/visuals", label: "Visuals" },
   { href: "/planner", label: "Study Planner" },
