@@ -82,8 +82,13 @@ export default function HomePage() {
 
         {/* Center Portal Hero */}
         <div className="mx-auto flex max-w-md flex-col items-center text-center">
-          <div className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-white/90 text-lg font-extrabold text-[#183049] shadow-lg">
-            P
+          <div className="mb-3 flex size-14 items-center justify-center overflow-hidden rounded-2xl bg-white/95 p-1.5 shadow-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon.png"
+              alt="Pathwise"
+              className="size-full object-contain"
+            />
           </div>
           <h1 className="text-4xl font-extrabold uppercase tracking-[0.18em] text-white drop-shadow-sm sm:text-5xl">
             Pathwise

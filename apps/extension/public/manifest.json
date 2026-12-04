@@ -4,9 +4,15 @@
   "version": "0.1.0",
   "description": "Ask about selected text, explain pages, save notes to your RAG library, and generate quick flowcharts.",
   "permissions": ["activeTab", "storage"],
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Pathwise"
+    "default_title": "Pathwise",
+    "default_icon": "icon.png"
   },
   "content_scripts": [
     {

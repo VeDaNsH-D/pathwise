@@ -60,21 +60,17 @@ function Popup() {
   return (
     <div style={{ padding: 16, background: "#111216", color: "#fff" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span
+        <img
+          src="icon.png"
+          alt="Pathwise"
           style={{
-            width: 24,
-            height: 24,
+            width: 26,
+            height: 26,
             borderRadius: 6,
-            background: "#635bff",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontWeight: 700,
-            fontSize: 12,
+            background: "#fff",
+            objectFit: "contain",
           }}
-        >
-          P
-        </span>
+        />
         <strong style={{ fontSize: 15 }}>Pathwise</strong>
       </div>
 

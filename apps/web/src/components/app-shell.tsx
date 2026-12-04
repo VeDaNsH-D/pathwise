@@ -46,9 +46,12 @@ export function AppShell({ user, children, headerActions }: AppShellProps) {
             href="/dashboard"
             className="flex items-center gap-2.5 font-semibold tracking-tight text-white"
           >
-            <span className="flex size-7 items-center justify-center rounded-lg bg-[#635bff] text-xs font-bold text-white">
-              P
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon.png"
+              alt="Pathwise"
+              className="size-8 rounded-lg bg-white p-0.5 object-contain"
+            />
             <span className="text-base">Pathwise</span>
           </Link>
         </div>

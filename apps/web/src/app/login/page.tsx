@@ -64,9 +64,12 @@ export default function LoginPage() {
               href="/"
               className="flex items-center gap-2 font-bold tracking-tight text-slate-900"
             >
-              <span className="flex size-7 items-center justify-center rounded-lg bg-[#635bff] text-xs font-bold text-white">
-                P
-              </span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon.png"
+                alt="Pathwise"
+                className="size-8 rounded-lg object-contain"
+              />
               <span className="text-base">PATHWISE</span>
             </Link>
 
