@@ -1,8 +1,9 @@
 "use client";
 
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { logout, type User } from "@/lib/api";
 
@@ -30,6 +31,8 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const initials = user.name
     .split(" ")
@@ -48,6 +51,20 @@ export function AppShell({
       {/* Top dark bar */}
       <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6">
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Toggle sidebar"
+            onClick={() => {
+              if (window.innerWidth < 768) {
+                setMobileMenuOpen((v) => !v);
+              } else {
+                setSidebarOpen((v) => !v);
+              }
+            }}
+            className="flex size-8 items-center justify-center rounded-lg border border-zinc-800 bg-[#1c1d24] text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+          >
+            <Menu className="size-4" />
+          </button>
           <Link
             href="/dashboard"
             className="flex items-center gap-2.5 font-semibold tracking-tight text-white"
@@ -80,9 +97,59 @@ export function AppShell({
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* Dark left sidebar */}
-        <aside className="hidden w-60 shrink-0 flex-col justify-between px-3 pb-5 pt-2 md:flex">
+      <div className="relative flex flex-1 overflow-hidden">
+        {/* Mobile slide-over sidebar */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            <div
+              className="fixed inset-0 bg-black/60"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <aside className="relative z-10 flex w-64 flex-col justify-between bg-[#111216] p-4 text-white shadow-xl">
+              <div>
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="text-sm font-semibold">Workspace</span>
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-lg p-1 text-zinc-400 hover:text-white"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+                <nav className="space-y-1">
+                  {NAV_ITEMS.map((item) => {
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
+                          active
+                            ? "bg-[#635bff]/20 font-medium text-white ring-1 ring-[#635bff]/50"
+                            : "text-zinc-400 hover:bg-[#1c1d24] hover:text-zinc-100"
+                        }`}
+                      >
+                        <span
+                          className={`size-2 rounded-full ${
+                            active ? "bg-[#635bff]" : "bg-zinc-600"
+                          }`}
+                        />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* Dark left sidebar (desktop toggleable) */}
+        {sidebarOpen && (
+          <aside className="hidden w-60 shrink-0 flex-col justify-between px-3 pb-5 pt-2 md:flex">
           <div className="space-y-6">
             <div>
               <p className="px-3 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
@@ -148,6 +215,7 @@ export function AppShell({
             </p>
           </div>
         </aside>
+        )}
 
         {/* Main canvas */}
         <main
