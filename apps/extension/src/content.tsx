@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 
 const SHADOW_STYLES = `
@@ -20,8 +20,8 @@ const SHADOW_STYLES = `
     position: fixed;
     right: 20px;
     bottom: 68px;
-    width: 340px;
-    max-height: 460px;
+    width: 360px;
+    max-height: 520px;
     z-index: 2147483647;
     background: #111216;
     color: #f4f4f5;
@@ -50,13 +50,37 @@ const SHADOW_STYLES = `
     text-align: left;
   }
   .pw-btn:hover { border-color: #635bff; }
+  .pw-form {
+    display: flex;
+    gap: 6px;
+  }
+  .pw-input {
+    flex: 1;
+    background: #1c1d24;
+    color: #fff;
+    border: 1px solid #2e2f38;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    outline: none;
+  }
+  .pw-submit {
+    background: #635bff;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
   .pw-output {
     background: #181920;
     border-radius: 10px;
     padding: 10px;
     font-size: 12px;
     overflow-y: auto;
-    max-height: 240px;
+    max-height: 230px;
     white-space: pre-wrap;
   }
 `;
@@ -76,62 +100,94 @@ async function getAuthConfig(): Promise<{ apiUrl: string; token: string | null }
   });
 }
 
+async function captureVisibleScreen(): Promise<string | null> {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "CAPTURE_SCREEN" }, (response) => {
+      if (chrome.runtime.lastError || !response?.ok) {
+        resolve(null);
+        return;
+      }
+      resolve(typeof response.dataUrl === "string" ? response.dataUrl : null);
+    });
+  });
+}
+
 function PathwiseOverlay() {
   const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState("");
   const [output, setOutput] = useState(
-    "Select text on this page or choose an action below.",
+    "Ask anything about this screen, highlight text, or save this page to your notes.",
   );
   const [busy, setBusy] = useState(false);
 
-  async function askTutor(promptText: string) {
+  async function streamEndpoint(
+    url: string,
+    body: Record<string, unknown>,
+    token: string,
+  ) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok || !res.body) {
+      setOutput(`Request failed (${res.status}). Re-authenticate in popup.`);
+      return;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        if (block.includes("event: token")) {
+          const dataLine = block.split("\n").find((l) => l.startsWith("data:"));
+          if (dataLine) {
+            const parsed = JSON.parse(dataLine.slice(5).trim()) as {
+              text?: string;
+            };
+            text += parsed.text ?? "";
+            setOutput(text);
+          }
+        }
+      }
+    }
+  }
+
+  async function askScreen(customQuestion: string, includeScreenshot = true) {
     const { apiUrl, token } = await getAuthConfig();
     if (!token) {
       setOutput("Please sign in from the Pathwise extension popup first.");
       return;
     }
     setBusy(true);
-    setOutput("Thinking...");
+    setOutput("Reading screen content...");
     try {
-      const res = await fetch(`${apiUrl}/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const screenshot = includeScreenshot ? await captureVisibleScreen() : null;
+      const selection = window.getSelection()?.toString().trim() || "";
+      const pageText = selection
+        ? `Selected text:\n${selection}\n\nPage excerpt:\n${document.body.innerText.slice(0, 6000)}`
+        : document.body.innerText.slice(0, 8000);
+
+      await streamEndpoint(
+        `${apiUrl}/chat/screen`,
+        {
+          question: customQuestion,
+          page_title: document.title,
+          page_url: location.href,
+          page_text: pageText,
+          screenshot_base64: screenshot,
         },
-        body: JSON.stringify({
-          message: promptText,
-          allow_general_fallback: true,
-        }),
-      });
-      if (!res.ok || !res.body) {
-        setOutput(`Request failed (${res.status}). Re-authenticate in popup.`);
-        return;
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let text = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const blocks = buffer.split("\n\n");
-        buffer = blocks.pop() ?? "";
-        for (const block of blocks) {
-          if (block.includes("event: token")) {
-            const dataLine = block
-              .split("\n")
-              .find((l) => l.startsWith("data:"));
-            if (dataLine) {
-              const parsed = JSON.parse(dataLine.slice(5).trim()) as {
-                text?: string;
-              };
-              text += parsed.text ?? "";
-              setOutput(text);
-            }
-          }
-        }
-      }
+        token,
+      );
     } catch {
       setOutput("Unable to reach Pathwise API.");
     } finally {
@@ -147,7 +203,7 @@ function PathwiseOverlay() {
     }
     const content =
       window.getSelection()?.toString().trim() ||
-      document.body.innerText.slice(0, 6000);
+      document.body.innerText.slice(0, 8000);
     setBusy(true);
     setOutput("Saving to your Pathwise notes...");
     try {
@@ -206,6 +262,14 @@ function PathwiseOverlay() {
     }
   }
 
+  function handleCustomSubmit(e: FormEvent) {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q || busy) return;
+    setQuestion("");
+    askScreen(q, true);
+  }
+
   return (
     <>
       <button
@@ -218,8 +282,21 @@ function PathwiseOverlay() {
 
       {open && (
         <div className="pw-panel">
-          <strong style={{ fontSize: 14 }}>Pathwise Study Overlay</strong>
+          <strong style={{ fontSize: 14 }}>Pathwise Screen Tutor</strong>
           <div className="pw-actions">
+            <button
+              type="button"
+              className="pw-btn"
+              disabled={busy}
+              onClick={() =>
+                askScreen(
+                  "Explain what is currently visible on my screen in simple terms.",
+                  true,
+                )
+              }
+            >
+              Explain screen
+            </button>
             <button
               type="button"
               className="pw-btn"
@@ -230,22 +307,10 @@ function PathwiseOverlay() {
                   setOutput("Highlight some text on the page first.");
                   return;
                 }
-                askTutor(`Explain this selected text clearly:\n\n${sel}`);
+                askScreen(`Explain this selected text clearly:\n\n${sel}`, false);
               }}
             >
               Ask selection
-            </button>
-            <button
-              type="button"
-              className="pw-btn"
-              disabled={busy}
-              onClick={() =>
-                askTutor(
-                  `Summarize and explain this webpage (${document.title}):\n\n${document.body.innerText.slice(0, 2500)}`,
-                )
-              }
-            >
-              Explain page
             </button>
             <button
               type="button"
@@ -264,6 +329,20 @@ function PathwiseOverlay() {
               Quick flowchart
             </button>
           </div>
+
+          <form onSubmit={handleCustomSubmit} className="pw-form">
+            <input
+              className="pw-input"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask about this screen..."
+              disabled={busy}
+            />
+            <button type="submit" className="pw-submit" disabled={busy}>
+              Ask
+            </button>
+          </form>
+
           <div className="pw-output">{output}</div>
         </div>
       )}

@@ -492,6 +492,21 @@ export async function transcribeAudio(blob: Blob): Promise<{ text: string }> {
   });
 }
 
+export interface AgoraSession {
+  enabled: boolean;
+  provider: string;
+  app_id: string | null;
+  channel: string;
+  uid: number;
+  token: string | null;
+  expires_at: number | null;
+  message: string;
+}
+
+export function startAgoraSession(): Promise<AgoraSession> {
+  return apiFetch<AgoraSession>("/voice/agora/session", { method: "POST" });
+}
+
 export async function deleteAccount(): Promise<void> {
   await apiFetch<void>("/me", { method: "DELETE" });
   useAuthStore.getState().clear();

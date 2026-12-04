@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from app.core.deps import get_current_user
 from app.core.rate_limit import rate_limit_user
 from app.models.user import User
+from app.services.voice.agora import AgoraSessionOut, create_agora_voice_session
 from app.services.voice.transcriber import get_voice_transcriber
 
 router = APIRouter(prefix="/voice", tags=["voice"])
@@ -54,3 +55,15 @@ async def transcribe_audio(
     transcriber = get_voice_transcriber()
     text = await transcriber.transcribe(data, content_type)
     return TranscriptOut(text=text)
+
+
+@router.post(
+    "/agora/session",
+    response_model=AgoraSessionOut,
+    dependencies=[Depends(rate_limit_user("agora", max_requests=15, window_seconds=60))],
+)
+async def start_agora_session(
+    current_user: User = Depends(get_current_user),
+) -> AgoraSessionOut:
+    """Create an Agora RTC voice channel + token for live AI tutoring."""
+    return create_agora_voice_session(current_user.id)

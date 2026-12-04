@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pathwise AI Study Companion",
   "version": "0.1.0",
-  "description": "Ask about selected text, explain pages, save notes to your RAG library, and generate quick flowcharts.",
+  "description": "Ask about screen content or selected text, save notes to your RAG library, and generate quick flowcharts.",
   "permissions": ["activeTab", "storage"],
   "icons": {
     "16": "icon.png",
@@ -13,6 +13,10 @@
     "default_popup": "popup.html",
     "default_title": "Pathwise",
     "default_icon": "icon.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
   },
   "content_scripts": [
     {

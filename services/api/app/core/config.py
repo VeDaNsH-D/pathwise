@@ -43,6 +43,11 @@ class Settings(BaseSettings):
 
     YOUTUBE_API_KEY: str = ""
 
+    AGORA_APP_ID: str = ""
+    AGORA_APP_CERTIFICATE: str = ""
+    AGORA_CUSTOMER_ID: str = ""
+    AGORA_CUSTOMER_SECRET: str = ""
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

@@ -22,6 +22,7 @@ import {
   getConversation,
   listConversations,
   listDocuments,
+  startAgoraSession,
   streamChat,
   submitFeedback,
   transcribeAudio,
@@ -159,7 +160,47 @@ function TutorWorkspace({ user }: { user: User }) {
   const [exporting, setExporting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [agoraStatus, setAgoraStatus] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+
+  function speakText(text: string, msgId?: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setChatError("Text-to-speech is not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    if (msgId && speakingMsgId === msgId) {
+      setSpeakingMsgId(null);
+      return;
+    }
+    const plain = text
+      .replace(/```[\s\S]*?```/g, " code block ")
+      .replace(/[*_`#>-]/g, " ")
+      .replace(/\[([^\]]+)\]/g, "$1");
+    const utterance = new SpeechSynthesisUtterance(plain);
+    utterance.rate = 1.0;
+    utterance.onend = () => setSpeakingMsgId(null);
+    utterance.onerror = () => setSpeakingMsgId(null);
+    if (msgId) setSpeakingMsgId(msgId);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function handleAgoraCheck() {
+    try {
+      const session = await startAgoraSession();
+      setAgoraStatus(
+        session.enabled
+          ? `Agora RTC ready (channel: ${session.channel})`
+          : session.message,
+      );
+    } catch (err) {
+      setAgoraStatus(
+        err instanceof Error ? err.message : "Failed to check Agora session",
+      );
+    }
+  }
 
   async function handleVoiceInput() {
     if (isStreaming || transcribing) return;
@@ -310,6 +351,12 @@ function TutorWorkspace({ user }: { user: User }) {
             await queryClient.invalidateQueries({
               queryKey: ["conversation", done.conversation_id],
             });
+            if (autoSpeak) {
+              setStreamingText((latest) => {
+                if (latest) speakText(latest, done.message_id);
+                return latest;
+              });
+            }
           },
           onError: (detail) => {
             setChatError(detail);
@@ -493,6 +540,17 @@ function TutorWorkspace({ user }: { user: User }) {
                   </div>
                 )}
                 {msg.role === "assistant" && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => speakText(msg.content, msg.id)}
+                      className="rounded border bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      {speakingMsgId === msg.id ? "Stop Reading" : "Read Aloud"}
+                    </button>
+                  </div>
+                )}
+                {msg.role === "assistant" && (
                   <MessageFeedbackControls messageId={msg.id} />
                 )}
               </div>
@@ -534,15 +592,36 @@ function TutorWorkspace({ user }: { user: User }) {
           </CardContent>
 
           <form onSubmit={handleSend} className="space-y-2 border-t p-4">
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={allowFallback}
-                onChange={(e) => setAllowFallback(e.target.checked)}
-              />
-              Allow general knowledge if the answer isn&apos;t in my uploaded
-              material
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={allowFallback}
+                    onChange={(e) => setAllowFallback(e.target.checked)}
+                  />
+                  Allow general knowledge fallback
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={autoSpeak}
+                    onChange={(e) => setAutoSpeak(e.target.checked)}
+                  />
+                  Auto-read answers aloud
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={handleAgoraCheck}
+                className="text-[11px] font-medium text-[#635bff] hover:underline"
+              >
+                Agora Voice Status
+              </button>
+            </div>
+            {agoraStatus && (
+              <p className="text-[11px] text-slate-600">{agoraStatus}</p>
+            )}
             <div className="flex gap-2">
               <Input
                 value={input}
