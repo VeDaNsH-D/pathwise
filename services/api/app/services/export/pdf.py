@@ -43,9 +43,65 @@ def _safe_para_text(text: str) -> str:
     return html.escape(text).replace("\n", "<br/>")
 
 
+def _clean_latex_math(text: str) -> str:
+    """Strip $...$ / $$...$$ LaTeX delimiters and convert common commands to Unicode."""
+    replacements = {
+        r"\ge": "≥",
+        r"\geq": "≥",
+        r"\le": "≤",
+        r"\leq": "≤",
+        r"\ne": "≠",
+        r"\neq": "≠",
+        r"\approx": "≈",
+        r"\times": "×",
+        r"\cdot": "·",
+        r"\rightarrow": "→",
+        r"\to": "→",
+        r"\leftarrow": "←",
+        r"\infty": "∞",
+        r"\sum": "∑",
+        r"\prod": "∏",
+        r"\sqrt": "√",
+        r"\in": "∈",
+        r"\notin": "∉",
+        r"\subset": "⊂",
+        r"\subseteq": "⊆",
+        r"\cup": "∪",
+        r"\cap": "∩",
+        r"\forall": "∀",
+        r"\exists": "∃",
+        r"\pm": "±",
+        r"\alpha": "α",
+        r"\beta": "β",
+        r"\gamma": "γ",
+        r"\theta": "θ",
+        r"\lambda": "λ",
+        r"\pi": "π",
+        r"\sigma": "σ",
+        r"\omega": "ω",
+        r"\Omega": "Ω",
+        r"\Theta": "Θ",
+    }
+
+    def _convert_expr(expr: str) -> str:
+        out = expr
+        for cmd, sym in replacements.items():
+            out = re.sub(re.escape(cmd) + r"(?![a-zA-Z])", sym, out)
+        out = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"(\1)/(\2)", out)
+        out = re.sub(r"\\text\{([^{}]+)\}", r"\1", out)
+        out = re.sub(r"_\{([^{}]+)\}", r"\1", out)
+        out = re.sub(r"\^\{([^{}]+)\}", r"^\1", out)
+        out = re.sub(r"_([A-Za-z0-9])", r"\1", out)
+        return out.strip()
+
+    cleaned = re.sub(r"\$\$(.+?)\$\$", lambda m: _convert_expr(m.group(1)), text, flags=re.S)
+    cleaned = re.sub(r"(?<!\$)\$([^$\n]+?)\$(?!\$)", lambda m: _convert_expr(m.group(1)), cleaned)
+    return cleaned
+
+
 def _inline_md_to_rml(text: str) -> str:
     """Convert inline Markdown (**bold**, *italic*, `code`) into ReportLab markup."""
-    escaped = html.escape(text)
+    escaped = html.escape(_clean_latex_math(text))
     # Inline code first so asterisks inside code aren't treated as bold/italic
     escaped = re.sub(
         r"`([^`]+)`",

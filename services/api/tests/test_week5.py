@@ -5,6 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.routers.dashboard import clear_dashboard_cache
+from app.services.export.pdf import _clean_latex_math
 
 
 @pytest.mark.asyncio
@@ -116,3 +117,7 @@ async def test_dashboard_feedback_and_pdf_export(
         json={"mode": "full"},
     )
     assert exp_b.status_code == 404
+
+    assert _clean_latex_math("Height ($h$), $n \\ge 0$, ($T_1, ..., T_n$)") == (
+        "Height (h), n ≥ 0, (T1, ..., Tn)"
+    )

@@ -3,6 +3,49 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+const LATEX_REPLACEMENTS: [RegExp, string][] = [
+  [/\\ge(?![a-zA-Z])/g, "≥"],
+  [/\\geq(?![a-zA-Z])/g, "≥"],
+  [/\\le(?![a-zA-Z])/g, "≤"],
+  [/\\leq(?![a-zA-Z])/g, "≤"],
+  [/\\ne(?![a-zA-Z])/g, "≠"],
+  [/\\neq(?![a-zA-Z])/g, "≠"],
+  [/\\approx(?![a-zA-Z])/g, "≈"],
+  [/\\times(?![a-zA-Z])/g, "×"],
+  [/\\cdot(?![a-zA-Z])/g, "·"],
+  [/\\rightarrow(?![a-zA-Z])/g, "→"],
+  [/\\to(?![a-zA-Z])/g, "→"],
+  [/\\leftarrow(?![a-zA-Z])/g, "←"],
+  [/\\infty(?![a-zA-Z])/g, "∞"],
+  [/\\sum(?![a-zA-Z])/g, "∑"],
+  [/\\sqrt(?![a-zA-Z])/g, "√"],
+  [/\\in(?![a-zA-Z])/g, "∈"],
+  [/\\pm(?![a-zA-Z])/g, "±"],
+  [/\\Omega(?![a-zA-Z])/g, "Ω"],
+  [/\\Theta(?![a-zA-Z])/g, "Θ"],
+];
+
+function convertMathExpr(expr: string): string {
+  let out = expr;
+  for (const [pattern, sym] of LATEX_REPLACEMENTS) {
+    out = out.replace(pattern, sym);
+  }
+  out = out.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)");
+  out = out.replace(/\\text\{([^{}]+)\}/g, "$1");
+  out = out.replace(/_\{([^{}]+)\}/g, "$1");
+  out = out.replace(/\^\{([^{}]+)\}/g, "^$1");
+  out = out.replace(/_([A-Za-z0-9])/g, "$1");
+  return out.trim();
+}
+
+export function cleanLatexMath(text: string): string {
+  return text
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, expr: string) => convertMathExpr(expr))
+    .replace(/(?<!\$)\$([^$\n]+?)\$(?!\$)/g, (_, expr: string) =>
+      convertMathExpr(expr),
+    );
+}
+
 export function MarkdownContent({ content }: { content: string }) {
   return (
     <div className="space-y-2 text-sm leading-relaxed text-slate-800">
@@ -62,7 +105,7 @@ export function MarkdownContent({ content }: { content: string }) {
           ),
         }}
       >
-        {content}
+        {cleanLatexMath(content)}
       </ReactMarkdown>
     </div>
   );
