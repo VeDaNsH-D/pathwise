@@ -2,10 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  Suspense,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 
 import { AppShell } from "@/components/app-shell";
 import { AuthGuard } from "@/components/auth-guard";
+import { MarkdownContent } from "@/components/markdown-content";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -151,79 +158,59 @@ function TutorWorkspace({ user }: { user: User }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
   async function handleVoiceInput() {
-    if (recording || isStreaming) return;
+    if (isStreaming || transcribing) return;
     setChatError(null);
 
-    const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-        onerror: (() => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-      };
-    };
-
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (SpeechRec) {
-      const rec = new SpeechRec();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      setRecording(true);
-      rec.onresult = (ev) => {
-        const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
-        if (transcript) {
-          setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-      rec.onerror = () => setRecording(false);
-      rec.onend = () => setRecording(false);
-      rec.start();
+    if (recording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
       return;
     }
 
-    // Fallback: record short audio clip and transcribe via POST /voice/transcribe
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "audio/ogg";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = recorder;
       const chunks: Blob[] = [];
-      setRecording(true);
+
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunks.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        mediaRecorderRef.current = null;
         setRecording(false);
+        if (chunks.length === 0) return;
+
+        setTranscribing(true);
         try {
-          const blob = new Blob(chunks, { type: "audio/webm" });
+          const blob = new Blob(chunks, { type: mimeType });
           const res = await transcribeAudio(blob);
           if (res.text) {
             setInput((prev) => (prev ? `${prev} ${res.text}` : res.text));
+          } else {
+            setChatError("Could not hear speech. Please try again.");
           }
         } catch (err) {
           setChatError(
             err instanceof Error ? err.message : "Voice transcription failed",
           );
+        } finally {
+          setTranscribing(false);
         }
       };
+
+      setRecording(true);
       recorder.start();
-      setTimeout(() => {
-        if (recorder.state !== "inactive") recorder.stop();
-      }, 4500);
     } catch {
       setRecording(false);
-      setChatError("Microphone access denied or unsupported.");
+      setChatError("Microphone access denied or unavailable.");
     }
   }
 
@@ -481,13 +468,17 @@ function TutorWorkspace({ user }: { user: User }) {
             {messages.map((msg) => (
               <div
                 key={msg.id}
-                className={`flex flex-col gap-1.5 rounded-lg p-3 text-sm ${
+                className={`flex flex-col gap-1.5 rounded-xl p-3.5 text-sm ${
                   msg.role === "user"
-                    ? "ml-auto max-w-[85%] bg-primary text-primary-foreground"
-                    : "mr-auto max-w-[90%] bg-muted"
+                    ? "ml-auto max-w-[85%] bg-[#635bff] text-white"
+                    : "mr-auto max-w-[90%] bg-slate-100 text-slate-900"
                 }`}
               >
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                {msg.role === "user" ? (
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                ) : (
+                  <MarkdownContent content={msg.content} />
+                )}
                 {msg.role === "assistant" && msg.sources.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {msg.sources.map((src) => (
@@ -514,10 +505,12 @@ function TutorWorkspace({ user }: { user: User }) {
             )}
 
             {isStreaming && (
-              <div className="mr-auto flex max-w-[90%] flex-col gap-1.5 rounded-lg bg-muted p-3 text-sm">
-                <p className="whitespace-pre-wrap">
-                  {streamingText || "Thinking..."}
-                </p>
+              <div className="mr-auto flex max-w-[90%] flex-col gap-1.5 rounded-xl bg-slate-100 p-3.5 text-sm text-slate-900">
+                {streamingText ? (
+                  <MarkdownContent content={streamingText} />
+                ) : (
+                  <p className="text-slate-500">Thinking...</p>
+                )}
                 {streamingSources.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {streamingSources.map((src) => (
@@ -559,11 +552,15 @@ function TutorWorkspace({ user }: { user: User }) {
               />
               <Button
                 type="button"
-                variant="outline"
+                variant={recording ? "destructive" : "outline"}
                 onClick={handleVoiceInput}
-                disabled={isStreaming || recording}
+                disabled={isStreaming || transcribing}
               >
-                {recording ? "Listening..." : "Voice"}
+                {recording
+                  ? "Stop"
+                  : transcribing
+                    ? "Transcribing..."
+                    : "Voice"}
               </Button>
               <Button type="submit" disabled={isStreaming || !input.trim()}>
                 {isStreaming ? "Streaming..." : "Send"}
