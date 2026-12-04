@@ -76,6 +76,11 @@ async def create_quiz(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Quiz generation failed: {exc}",
+        ) from exc
 
     quiz = Quiz(
         user_id=current_user.id,
