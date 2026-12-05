@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { fetchMe, refreshSession } from "@/lib/api";
+import { exchangeOAuthCode, fetchMe, refreshSession } from "@/lib/api";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -12,13 +12,31 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const token = await refreshSession();
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+
+      let ok = false;
+      if (code) {
+        try {
+          await exchangeOAuthCode(code);
+          ok = true;
+        } catch {
+          ok = false;
+        }
+      }
+
+      if (!ok) {
+        const token = await refreshSession();
+        ok = Boolean(token);
+      }
+
       if (!active) return;
-      if (!token) {
+      if (!ok) {
         setError("Authentication failed. Redirecting to login...");
         setTimeout(() => router.replace("/login"), 1200);
         return;
       }
+
       try {
         const user = await fetchMe();
         if (!active) return;
@@ -35,7 +53,7 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <main className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+    <main className="flex flex-1 items-center justify-center bg-[#111216] p-8 text-sm text-zinc-300">
       {error ?? "Completing sign-in..."}
     </main>
   );

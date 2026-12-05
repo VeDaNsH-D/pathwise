@@ -157,13 +157,15 @@ async def test_google_oauth_pkce_flow(
         follow_redirects=False,
     )
     assert cb_resp.status_code == 302
-    assert cb_resp.headers["location"] == "http://localhost:3000/auth/callback"
+    cb_location = cb_resp.headers["location"]
+    assert cb_location.startswith("http://localhost:3000/auth/callback?code=")
     assert client.cookies.get("pathwise_refresh_token")
 
-    # Frontend callback exchanges refresh cookie for access token
-    refresh_resp = await client.post("/auth/refresh")
-    assert refresh_resp.status_code == 200
-    token = refresh_resp.json()["access_token"]
+    # Frontend callback exchanges one-time code for access token
+    exchange_code = parse_qs(urlparse(cb_location).query)["code"][0]
+    ex_resp = await client.post("/auth/exchange", json={"code": exchange_code})
+    assert ex_resp.status_code == 200
+    token = ex_resp.json()["access_token"]
     me_resp = await client.get("/me", headers={"Authorization": f"Bearer {token}"})
     assert me_resp.status_code == 200
     assert me_resp.json()["email"] == "oauth.student@example.com"

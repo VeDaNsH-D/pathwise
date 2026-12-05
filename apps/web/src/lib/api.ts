@@ -154,6 +154,19 @@ export async function registerWithPassword(
   return data;
 }
 
+export async function exchangeOAuthCode(code: string): Promise<TokenResponse> {
+  const data = await apiFetch<TokenResponse>(
+    "/auth/exchange",
+    {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    },
+    false,
+  );
+  useAuthStore.getState().setAccessToken(data.access_token);
+  return data;
+}
+
 export async function logout(): Promise<void> {
   try {
     await apiFetch<void>("/auth/logout", { method: "POST" }, false);

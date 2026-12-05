@@ -118,3 +118,39 @@ def decode_oauth_state_token(token: str) -> tuple[str, str] | None:
     if not isinstance(state, str) or not isinstance(code_verifier, str):
         return None
     return state, code_verifier
+
+
+def create_oauth_exchange_code(user_id: uuid.UUID) -> str:
+    """Create a 60-second single-purpose code for OAuth callback token exchange."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "type": "oauth_exchange",
+        "iat": now,
+        "exp": now + timedelta(seconds=60),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_oauth_exchange_code(code: str) -> uuid.UUID | None:
+    """Validate a 60-second OAuth exchange code and return the user UUID."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(
+            code,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+    except jwt.PyJWTError:
+        return None
+
+    if payload.get("type") != "oauth_exchange":
+        return None
+    sub = payload.get("sub")
+    if not isinstance(sub, str):
+        return None
+    try:
+        return uuid.UUID(sub)
+    except ValueError:
+        return None

@@ -14,7 +14,9 @@ from app.core.db import get_db
 from app.core.rate_limit import rate_limit_ip
 from app.core.security import (
     create_access_token,
+    create_oauth_exchange_code,
     create_oauth_state_token,
+    decode_oauth_exchange_code,
     decode_oauth_state_token,
     generate_pkce_pair,
     generate_refresh_token,
@@ -351,10 +353,32 @@ async def google_callback(
             await db.flush()
             db.add(Profile(user_id=user.id, subjects=[]))
 
+    exchange_code = create_oauth_exchange_code(user.id)
+    callback_url = (
+        f"{settings.FRONTEND_URL.rstrip('/')}/auth/callback"
+        f"?{urlencode({'code': exchange_code})}"
+    )
     redirect = RedirectResponse(
-        url=f"{settings.FRONTEND_URL.rstrip('/')}/auth/callback",
+        url=callback_url,
         status_code=status.HTTP_302_FOUND,
     )
     await _issue_tokens(db, redirect, user.id)
     redirect.delete_cookie(key=OAUTH_STATE_COOKIE_NAME, path="/auth/google")
     return redirect
+
+
+@router.post("/exchange", response_model=TokenResponse)
+async def exchange_oauth_code(
+    payload: dict[str, str],
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> TokenResponse:
+    """Exchange a short-lived OAuth callback code for an access token + refresh cookie."""
+    code = payload.get("code", "")
+    user_id = decode_oauth_exchange_code(code)
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired OAuth exchange code",
+        )
+    return await _issue_tokens(db, response, user_id)
