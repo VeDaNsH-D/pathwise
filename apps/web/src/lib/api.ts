@@ -1,7 +1,8 @@
 import { useAuthStore } from "@/lib/auth-store";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+).replace(/\/+$/, "");
 
 export type PreferredFormat = "video" | "reading" | "practice" | "mixed";
 
